@@ -1,0 +1,23 @@
+{
+  "name": "api-gateway-lambda-ts",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "npm run clean && tsc",
+    "build:lambda": "cd web-api && npm install --production && cp -r node_modules package*.json ../dist/web-api/",
+    "deploy": "npm run build && npm run build:lambda && cdk deploy",
+    "synth": "npm run build && npm run build:lambda && cdk synth"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.159",
+    "@types/node": "^22.0.0",
+    "aws-cdk": "^2.160.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "@aws-lambda-powertools/event-handler": "^2.29.0",
+    "aws-cdk-lib": "^2.160.0",
+    "constructs": "^10.3.0"
+  }
+}
