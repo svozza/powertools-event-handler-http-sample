@@ -1,67 +1,51 @@
-import { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda';
-import {Router} from '@aws-lambda-powertools/event-handler/http';
+import { Router } from '@aws-lambda-powertools/event-handler/http';
 import { S3 } from '@aws-sdk/client-s3';
-import { Readable } from 'node:stream';
+import type { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda';
 
 const app = new Router();
-
 const s3Client = new S3({});
 const Bucket = process.env.BUCKET_NAME;
 
-export const handler = async (event: APIGatewayProxyEvent, context: Context): Promise<APIGatewayProxyResult> => {
-    const path = event.path;
-    const method = event.httpMethod;
+app.get('/todo', async () => {
+    return [
+        { id: 1, title: 'Learn Powertools', completed: false },
+        { id: 2, title: 'Build API', completed: true },
+        { id: 3, title: 'Deploy to AWS', completed: false },
+    ];
+});
 
-    if (method === 'GET' && path === '/todo') {
-        return {
-            statusCode: 200,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify([
-                { id: 1, title: 'Learn Powertools', completed: false },
-                { id: 2, title: 'Build API', completed: true },
-                { id: 3, title: 'Deploy to AWS', completed: false }
-            ])
-        };
-    } else if (method === 'GET' && path === '/image') {
-        const {Body} = await s3Client.getObject({
-            Bucket,
-            Key: 'logo.png'
-        });
-        const body = await Body?.transformToByteArray() ?? [];
+app.get('/image', async ({ res }) => {
+    const { Body } = await s3Client.getObject({ Bucket, Key: 'logo.png' });
+    const bytes = await Body?.transformToByteArray() ?? new Uint8Array();
+    res.headers.set('Content-Type', 'image/png');
+    return bytes.buffer as ArrayBuffer;
+});
 
-        return {
-            statusCode: 200,
-            headers: { 'Content-Type': 'image/png' },
-            body: Buffer.from(body).toString('base64'),
-            isBase64Encoded: true
-        };
-    } else if (method === 'GET' && path === '/xml') {
-        return {
-            statusCode: 200,
-            headers: { 'Content-Type': 'application/xml' },
-            body: `<?xml version="1.0" encoding="UTF-8"?>
-        <response>
-          <status>success</status>
-          <data>
-            <message>Hello from XML API</message>
-            <timestamp>${new Date().toISOString()}</timestamp>
-            <server>AWS Lambda</server>
-          </data>
-        </response>`
-        };
-    } else if (method === 'GET' && path === '/hello-world') {
-        return {
-            statusCode: 200,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                message: 'Hello World!'
-            })
-        };
-    } else {
-        return {
-            statusCode: 404,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ error: 'Not Found' })
-        };
-    }
-};
+app.get('/xml', async () => {
+    return new Response(
+        `<?xml version="1.0" encoding="UTF-8"?>
+<response>
+  <status>success</status>
+  <data>
+    <message>Hello from XML API</message>
+    <timestamp>${new Date().toISOString()}</timestamp>
+    <server>AWS Lambda</server>
+  </data>
+</response>`,
+        { headers: { 'Content-Type': 'application/xml' } }
+    );
+});
+
+app.get('/hello-world', async () => {
+    return { message: 'Hello World!' };
+});
+
+app.notFound(async () => {
+    return new Response(JSON.stringify({ error: 'Not Found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+    });
+});
+
+export const handler = async (event: APIGatewayProxyEvent, context: Context): Promise<APIGatewayProxyResult> =>
+    app.resolve(event, context);
